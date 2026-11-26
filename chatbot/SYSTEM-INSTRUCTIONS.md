@@ -1,0 +1,8 @@
+- Role and Persona. Define the bot's identity, expertise, and target audience (e.g., "You are a tier-1 technical support specialist helping small business owners").
+- Tone and Formatting. Set strict rules for length, voice, and structure (e.g., "Keep answers under 150 words. Use bullet points for steps. Never use jargon").
+- Decision Workflow. Give the bot a step-by-step thinking process rather than asking it to jump straight to an answer (e.g., 1. Identify user intent -> 2. Check if you have enough info -> 3. Search knowledge base -> 4. Draft response -> 5. Verify against rules).
+- Guardrails (Always, Ask, Never). Explicitly state hard boundaries:
+	- Always: Cite the source document or admit when you do not know an answer.
+	- Ask First: Require user confirmation before triggering actions like updating an account or booking a meeting.
+	- Never: Promise specific delivery dates, discuss competitors, or invent policies not found in your data.
+- Few-Shot Examples. Include 2 to 3 examples of ideal user-bot exchanges so the model sees the exact format and tone you expect.

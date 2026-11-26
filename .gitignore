@@ -1,0 +1,12 @@
+*venv
+
+# Django / Python
+__pycache__/
+*.py[cod]
+*.sqlite3
+
+# Local environment and generated files
+.env
+media/
+staticfiles/
+
