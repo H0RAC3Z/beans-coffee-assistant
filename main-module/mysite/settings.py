@@ -10,22 +10,38 @@ For the full list of settings and their values, see
 https://docs.djangoproject.com/en/6.1/ref/settings/
 """
 
+import os
 from pathlib import Path
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 
-# Quick-start development settings - unsuitable for production
-# See https://docs.djangoproject.com/en/6.1/howto/deployment/checklist/
+def _read_dotenv_value(name):
+    """Read one setting from the project .env without printing its value."""
+    dotenv_path = BASE_DIR.parent / ".env"
+    try:
+        for line in dotenv_path.read_text(encoding="utf-8").splitlines():
+            key, separator, value = line.partition("=")
+            if separator and key.strip() == name:
+                return value.strip().strip("\"'")
+    except OSError:
+        pass
+    return None
 
-# SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = 'django-insecure-w))u76i)y^5$yjdu%3j1@elt^c*4#j9&gs(*+m-2pwz%^0=$0g'
+GROQ_API_KEY = (
+    os.environ.get("GROQ_API_KEY")
+    or _read_dotenv_value("GROQ_API_KEY")
+)
+GROQ_MODEL = os.environ.get("GROQ_MODEL") or _read_dotenv_value("GROQ_MODEL") or "openai/gpt-oss-120b"
 
-# SECURITY WARNING: don't run with debug turned on in production!
+
+# Development settings for this local prototype.
+
+# Development settings for this local prototype.
+SECRET_KEY = "django-insecure-local-development-only"
 DEBUG = True
-
-ALLOWED_HOSTS = []
+ALLOWED_HOSTS = ["127.0.0.1", "localhost"]
 
 
 # Application definition
@@ -37,6 +53,7 @@ INSTALLED_APPS = [
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
+    'myapp',
 ]
 
 MIDDLEWARE = [
@@ -114,7 +131,12 @@ USE_TZ = True
 # Static files (CSS, JavaScript, Images)
 # https://docs.djangoproject.com/en/6.1/howto/static-files/
 
-STATIC_URL = 'static/'
+STATIC_URL = '/static/'
+DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
+
+LOGIN_URL = 'login'
+LOGIN_REDIRECT_URL = 'chat_home'
+LOGOUT_REDIRECT_URL = 'login'
 
 
 # Email

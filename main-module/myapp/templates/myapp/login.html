@@ -1,0 +1,28 @@
+{% load static %}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="{% static 'myapp/bean-cute.svg' %}">
+  <title>Sign in · Beans</title><link rel="stylesheet" href="{% static 'myapp/app.css' %}">
+</head>
+<body class="auth-page">
+  <main class="auth-card">
+    <div class="auth-bean bean-character" role="img" aria-label="Bean, your coffee-ordering guide">
+      <img src="{% static 'myapp/bean-cute.svg' %}" alt="">
+      <span class="bean-brow brow-left"></span><span class="bean-brow brow-right"></span>
+      <span class="bean-eye eye-left"><span class="bean-pupil"></span></span><span class="bean-eye eye-right"><span class="bean-pupil"></span></span>
+      <span class="bean-mouth"></span>
+    </div>
+    <p class="eyebrow">BEANS COFFEE</p><h1>Welcome back</h1><p class="muted">Sign in to continue your coffee orders.</p>
+    {% if form.errors %}<p class="form-error">Your username or password wasn’t recognized. Please try again.</p>{% endif %}
+    <form method="post">{% csrf_token %}
+      <label for="id_username">Username</label>{{ form.username }}
+      <label for="id_password">Password</label>{{ form.password }}
+      <input type="hidden" name="next" value="{{ next }}">
+      <button class="primary-button" type="submit">Sign in</button>
+    </form>
+    <p class="muted auth-foot">New here? <a href="{% url 'signup' %}">Create an account</a></p>
+  </main>
+</body>
+</html>

@@ -1,0 +1,10 @@
+<div class="chat-entry">
+  <a class="chat-link {% if current_chat.id == chat.id %}selected{% endif %}" href="/?chat={{ chat.id }}">
+    <span class="chat-dot" aria-hidden="true"></span><span class="chat-title">{{ chat.title }}</span>
+  </a>
+  <form class="delete-chat-form" method="post" action="{% url 'delete_chat' chat.id %}">
+    {% csrf_token %}<button class="delete-chat-button" type="submit" aria-label="Delete {{ chat.title }}" title="Delete chat">
+      <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4.5 6h11l-.7 10.5H5.2L4.5 6Zm2-2h7M8 4V2.8h4V4m-2 4v5m-2.5-5 .3 5m4.2-5-.3 5" /></svg>
+    </button>
+  </form>
+</div>

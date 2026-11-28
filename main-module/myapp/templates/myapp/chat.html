@@ -1,0 +1,73 @@
+{% load static %}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="{% static 'myapp/bean-cute.svg' %}">
+  <title>Beans · Coffee orders</title><link rel="stylesheet" href="{% static 'myapp/app.css' %}">
+</head>
+<body class="chat-page">
+  <div class="app-shell">
+    <aside class="sidebar" aria-label="Chat history">
+      <a class="brand" href="{% url 'chat_home' %}"><img src="{% static 'myapp/bean-cute.svg' %}" alt=""><span>beans</span></a>
+      <form class="new-chat-form" method="post" action="{% url 'new_chat' %}">{% csrf_token %}<button class="new-chat" type="submit"><span aria-hidden="true">＋</span> New coffee order</button></form>
+      <p class="sidebar-label">YOUR CHATS</p>
+      <nav class="chat-list">
+        {% for chat in chats %}
+          {% include "myapp/chat_entry.html" with chat=chat current_chat=current_chat %}
+        {% empty %}
+          <p class="empty-history">Your coffee chats will show up here.</p>
+        {% endfor %}
+      </nav>
+      <div class="account-area">
+        <div class="account-name"><span class="account-avatar">{{ request.user.username|first|upper }}</span><span>{{ request.user.username }}</span></div>
+        <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="logout-button" type="submit">Log out</button></form>
+      </div>
+    </aside>
+
+    <main class="main-panel">
+      <header class="topbar">
+        <span class="topbar-title">Coffee order assistant</span>
+        <div class="topbar-actions">
+          <span class="privacy-note">Groq helps interpret answers and draft Bean’s replies · Orders are saved to your account</span>
+          <button id="voice-toggle" class="voice-toggle" type="button" aria-pressed="true" aria-label="Turn Bean's spoken voice off"><span aria-hidden="true">◖))</span><span id="voice-toggle-label">Bean voice: On</span></button>
+        </div>
+      </header>
+      {% if current_chat %}
+        {% include "myapp/conversation.html" %}
+      {% else %}
+        <section class="welcome-screen">
+          <div class="welcome-bean" role="img" aria-label="Bean, your coffee-ordering guide">
+            <div class="bean-character" aria-hidden="true">
+              <img src="{% static 'myapp/bean-cute.svg' %}" alt="">
+              <span class="bean-brow brow-left"></span><span class="bean-brow brow-right"></span>
+              <span class="bean-eye eye-left"><span class="bean-pupil"></span></span>
+              <span class="bean-eye eye-right"><span class="bean-pupil"></span></span>
+              <span class="bean-mouth"></span>
+            </div>
+          </div>
+          <p class="eyebrow">YOUR COFFEE, MADE SIMPLE</p>
+          <h1>Hi, I’m Bean.</h1>
+          <p class="welcome-copy">I’ll help you put together a coffee order, one question at a time.</p>
+          <p class="first-question">What drink would you like?</p>
+          <form class="new-chat-form" method="post" action="{% url 'new_chat' %}">{% csrf_token %}<button class="primary-button start-button" type="submit">Start a coffee order <span aria-hidden="true">→</span></button></form>
+          <p class="welcome-note">Bean’s voice is on by default. Turn it off any time from the top bar. You can type or use your microphone.</p>
+        </section>
+      {% endif %}
+    </main>
+  </div>
+  <dialog class="confirm-dialog" id="confirm-dialog" aria-labelledby="confirm-title" aria-describedby="confirm-message">
+    <div class="confirm-dialog-content">
+      <div class="confirm-dialog-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3.5 21 20H3L12 3.5Z"/><path d="M12 9v5m0 3h.01"/></svg></div>
+      <h2 id="confirm-title">Please confirm</h2>
+      <p id="confirm-message"></p>
+      <div class="confirm-dialog-actions">
+        <button id="confirm-cancel" class="confirm-cancel" type="button">Cancel</button>
+        <button id="confirm-accept" class="confirm-accept" type="button">Confirm</button>
+      </div>
+    </div>
+  </dialog>
+  <script src="{% static 'myapp/ui.js' %}" defer></script>
+  <script src="{% static 'myapp/chat.js' %}" defer></script>
+</body>
+</html>

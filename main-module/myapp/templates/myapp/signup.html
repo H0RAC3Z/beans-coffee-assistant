@@ -1,0 +1,29 @@
+{% load static %}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="{% static 'myapp/bean-cute.svg' %}">
+  <title>Create account · Beans</title><link rel="stylesheet" href="{% static 'myapp/app.css' %}">
+</head>
+<body class="auth-page">
+  <main class="auth-card">
+    <div class="auth-bean bean-character" role="img" aria-label="Bean, your coffee-ordering guide">
+      <img src="{% static 'myapp/bean-cute.svg' %}" alt="">
+      <span class="bean-brow brow-left"></span><span class="bean-brow brow-right"></span>
+      <span class="bean-eye eye-left"><span class="bean-pupil"></span></span><span class="bean-eye eye-right"><span class="bean-pupil"></span></span>
+      <span class="bean-mouth"></span>
+    </div>
+    <p class="eyebrow">BEANS COFFEE</p><h1>Create an account</h1><p class="muted">Your chats are saved to your account.</p>
+    <form method="post">{% csrf_token %}
+      {% for field in form %}
+        <label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}
+        {% if field.help_text %}<small class="field-help">{{ field.help_text|safe }}</small>{% endif %}
+        {% for error in field.errors %}<small class="form-error">{{ error }}</small>{% endfor %}
+      {% endfor %}
+      <button class="primary-button" type="submit">Create account</button>
+    </form>
+    <p class="muted auth-foot">Already have an account? <a href="{% url 'login' %}">Sign in</a></p>
+  </main>
+</body>
+</html>

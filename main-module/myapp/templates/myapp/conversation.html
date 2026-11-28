@@ -1,0 +1,33 @@
+{% load static %}
+<section class="conversation" id="conversation" data-action-url="{% url 'chat_action' current_chat.id %}" data-speak-initial="{{ speak_initial|yesno:'true,false' }}" aria-label="Conversation with Bean">
+  <div class="conversation-inner">
+    <div class="bean-stage small-stage" id="bean-stage">
+      <div class="bean-character" aria-hidden="true">
+        <img src="{% static 'myapp/bean-cute.svg' %}" alt="">
+        <span class="bean-brow brow-left"></span><span class="bean-brow brow-right"></span>
+        <span class="bean-eye eye-left"><span class="bean-pupil"></span></span>
+        <span class="bean-eye eye-right"><span class="bean-pupil"></span></span>
+        <span class="bean-mouth"></span>
+      </div>
+      <span class="bean-status" id="bean-status">Ready when you are</span>
+    </div>
+    <div class="message-list" id="message-list" aria-live="polite">
+      {% for message in current_chat.messages.all %}
+        <article class="message-row {{ message.role }}"><div class="message-bubble">{{ message.content }}</div></article>
+      {% endfor %}
+    </div>
+    <section class="order-card" id="order-card" aria-label="Your order so far" hidden></section>
+  </div>
+  <div class="composer-wrap">
+    <form id="answer-form" class="composer" autocomplete="off">
+      {% csrf_token %}<label class="sr-only" for="answer-input">Your answer</label>
+      <input id="answer-input" name="answer" placeholder="Type your answer…" maxlength="200" required>
+      <button class="mic-button" id="mic-button" type="button" aria-label="Speak your answer" title="Speak your answer">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="7" y="2.5" width="6" height="10" rx="3" /><path d="M4.5 9.5a5.5 5.5 0 0 0 11 0M10 15v3m-3 0h6" /></svg>
+      </button>
+      <button class="send-button" type="submit" aria-label="Send answer">↑</button>
+    </form>
+    <div class="composer-foot"><span id="voice-help">Text or voice · Groq helps interpret and respond to your answers</span><div class="conversation-controls"><button type="button" id="back-button">Back</button><button type="button" id="restart-button">Restart</button></div></div>
+  </div>
+  {{ initial_order|json_script:"initial-order" }}
+</section>
