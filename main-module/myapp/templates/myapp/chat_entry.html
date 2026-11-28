@@ -1,5 +1,5 @@
 <div class="chat-entry">
-  <a class="chat-link {% if current_chat.id == chat.id %}selected{% endif %}" href="/?chat={{ chat.id }}">
+  <a class="chat-link {% if current_chat.id == chat.id %}selected{% endif %}" href="/?chat={{ chat.id }}" aria-label="Open chat: {{ chat.title }}" title="{{ chat.title }}">
     <span class="chat-dot" aria-hidden="true"></span><span class="chat-title">{{ chat.title }}</span>
   </a>
   <form class="delete-chat-form" method="post" action="{% url 'delete_chat' chat.id %}">

@@ -15,7 +15,7 @@ python -m pip install --upgrade pip
 python -m pip install -r requirements.txt
 ```
 
-Create a project-root `.env` file and add a Groq API key:
+Create a project-root `.env` file and add a Groq API key by creating an account and getting an api key with `openai/gpt-oss-120b` as an allowed model by clicking settings/the gear icon, "Limits", then "Select Models"
 
 ```dotenv
 GROQ_API_KEY=your_groq_api_key
@@ -126,3 +126,25 @@ These functions support the views and are not separate HTTP endpoints:
 - [`main-module/myapp/static/myapp/ui.js`](main-module/myapp/static/myapp/ui.js) handles the voice preference, AJAX chat creation, and delete confirmations.
 - [`main-module/myapp/static/myapp/app.css`](main-module/myapp/static/myapp/app.css) contains the application layout and visual styles.
 - [`main-module/myapp/static/myapp/bean-cute.svg`](main-module/myapp/static/myapp/bean-cute.svg) is the Bean avatar artwork.
+
+## UX concepts in the UI
+
+The desktop-first interface applies these UX concepts and also supports narrow screens.
+
+| Concept | How we use it |
+| --- | --- |
+| User-centred, iterative design | The signed-in experience centers on completing a coffee order. Chat history stays in a stable sidebar, while the active conversation and composer occupy the main area. |
+| Affordances and visible constraints | The microphone looks like a microphone, text has a separate send button, and pickup uses a date/time control with a minimum time. Controls suggest their action and make input limits visible. |
+| Mapping and causality | The send arrow submits the adjacent answer field. Back and Restart are separate, clearly named controls. Restart and delete use an in-app confirmation because they discard order or chat state. |
+| Working memory and recognition | The order summary keeps collected details visible. The progress indicator shows the current question and eight-step sequence so users can recognize what they have completed. |
+| Fitts’ law and target size | Microphone and send targets are 44 pixels square. Controls remain available on small screens, and icon-only sidebar actions retain accessible labels and hover titles. |
+| Visual perception and color | Listening and progress use text and shape as well as color. Focused controls have a visible outline, and muted text is dark enough to read. |
+| Multiple input and output channels | Typing stays available beside the microphone. Recognized speech appears in an editable field before sending, and spoken replies remain visible as chat messages. |
+| Consistency and familiar conventions | Voice, send, Back, Restart, and Edit have distinct labels and consistent button treatments. Links, buttons, and inputs share keyboard focus styling. |
+| Interaction flow and minimal detail | The conversation presents one active question at a time, with a compact progress cue and order summary for context. Unrelated panels stay out of the ordering screen. |
+| Visibility, user control, and error prevention | Bean’s listening and speaking status is announced as a live status. Users can stop listening, go back, restart, or edit; pickup has a date/time constraint; and order details stay visible. |
+| Error recovery and contextual help | The progress bar stays compact. Voice feedback shows what Bean heard and leaves it editable; when speech input is unavailable, the UI explains this and keeps text entry usable. |
+| Gestalt principles | Related order fields are grouped; progress follows the question sequence; consistent styles signal related controls; contrast separates messages from the page; and Bean moves beside Bean’s latest message. |
+| Evidence-based design and avoiding bias | These are design choices informed by UX concepts, not usability-test findings. They should be evaluated with users before being treated as validated. |
+
+The order progress display is calculated from the order’s current step, exposes its value to assistive technology, and reaches “Order complete” when the customer confirms. On narrow screens, the sidebar becomes compact; titles remain available as accessible names and tooltips, and the log-out action remains available as an icon button.

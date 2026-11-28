@@ -1,5 +1,9 @@
 {% load static %}
 <section class="conversation" id="conversation" data-action-url="{% url 'chat_action' current_chat.id %}" data-speak-initial="{{ speak_initial|yesno:'true,false' }}" aria-label="Conversation with Bean">
+  <div class="order-progress" aria-label="Order progress">
+    <div class="order-progress-heading"><span>Order progress</span><span id="progress-label">Question 1 of 8</span></div>
+    <div class="order-progress-track" role="progressbar" id="order-progress-bar" aria-label="Order details completed" aria-valuemin="0" aria-valuemax="8" aria-valuenow="0"><span id="order-progress-fill"></span></div>
+  </div>
   <div class="conversation-inner">
     <div class="bean-stage small-stage" id="bean-stage">
       <div class="bean-character" aria-hidden="true">
@@ -9,7 +13,7 @@
         <span class="bean-eye eye-right"><span class="bean-pupil"></span></span>
         <span class="bean-mouth"></span>
       </div>
-      <span class="bean-status" id="bean-status">Ready when you are</span>
+      <span class="bean-status" id="bean-status" role="status" aria-live="polite">Ready when you are</span>
     </div>
     <div class="message-list" id="message-list" aria-live="polite">
       {% for message in current_chat.messages.all %}
@@ -25,7 +29,7 @@
       <button class="mic-button" id="mic-button" type="button" aria-label="Speak your answer" title="Speak your answer">
         <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="7" y="2.5" width="6" height="10" rx="3" /><path d="M4.5 9.5a5.5 5.5 0 0 0 11 0M10 15v3m-3 0h6" /></svg>
       </button>
-      <button class="send-button" type="submit" aria-label="Send answer">↑</button>
+      <button class="send-button" type="submit" aria-label="Send answer" title="Send answer">↑</button>
     </form>
     <div class="composer-foot"><span id="voice-help">Text or voice · Groq helps interpret and respond to your answers</span><div class="conversation-controls"><button type="button" id="back-button">Back</button><button type="button" id="restart-button">Restart</button></div></div>
   </div>

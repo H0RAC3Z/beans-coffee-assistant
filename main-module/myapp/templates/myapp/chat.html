@@ -10,7 +10,7 @@
   <div class="app-shell">
     <aside class="sidebar" aria-label="Chat history">
       <a class="brand" href="{% url 'chat_home' %}"><img src="{% static 'myapp/bean-cute.svg' %}" alt=""><span>beans</span></a>
-      <form class="new-chat-form" method="post" action="{% url 'new_chat' %}">{% csrf_token %}<button class="new-chat" type="submit"><span aria-hidden="true">＋</span> New coffee order</button></form>
+      <form class="new-chat-form" method="post" action="{% url 'new_chat' %}">{% csrf_token %}<button class="new-chat" type="submit" aria-label="Start a new coffee order" title="New coffee order"><span aria-hidden="true">＋</span> New coffee order</button></form>
       <p class="sidebar-label">YOUR CHATS</p>
       <nav class="chat-list">
         {% for chat in chats %}
@@ -21,7 +21,7 @@
       </nav>
       <div class="account-area">
         <div class="account-name"><span class="account-avatar">{{ request.user.username|first|upper }}</span><span>{{ request.user.username }}</span></div>
-        <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="logout-button" type="submit">Log out</button></form>
+        <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="logout-button" type="submit" aria-label="Log out" title="Log out">Log out</button></form>
       </div>
     </aside>
 

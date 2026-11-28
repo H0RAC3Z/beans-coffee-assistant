@@ -15,6 +15,9 @@
     const sendButton = document.querySelector(".send-button");
     const micButton = document.getElementById("mic-button");
     const help = document.getElementById("voice-help");
+    const progressLabel = document.getElementById("progress-label");
+    const progressBar = document.getElementById("order-progress-bar");
+    const progressFill = document.getElementById("order-progress-fill");
     const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
     const speechAvailable = "speechSynthesis" in window && "SpeechSynthesisUtterance" in window;
     const actionUrl = conversation.dataset.actionUrl;
@@ -127,6 +130,14 @@
 
   function updateComposerState() {
     const complete = order.confirmed;
+    const completedSteps = complete ? 8 : Math.min(order.current_step, 8);
+    progressLabel.textContent = complete
+      ? "Order complete"
+      : order.current_step >= 8
+        ? "Review your order"
+        : `Question ${order.current_step + 1} of 8`;
+    progressBar.setAttribute("aria-valuenow", String(completedSteps));
+    progressFill.style.width = `${(completedSteps / 8) * 100}%`;
     const pickupTimeStep = !complete && order.current_step === 6;
     input.type = pickupTimeStep ? "datetime-local" : "text";
     input.placeholder = pickupTimeStep ? "Choose pickup date and time" : (complete ? "Order complete" : "Type your answer…");
@@ -256,7 +267,12 @@
     const recognition = new Recognition();
     recognition.lang = "en-US";
     recognition.interimResults = false;
-    recognition.onstart = () => { status.textContent = "Listening…"; stage.classList.add("listening"); };
+    recognition.onstart = () => {
+      status.textContent = "Listening…";
+      micButton.setAttribute("aria-pressed", "true");
+      micButton.setAttribute("aria-label", "Stop listening");
+      stage.classList.add("listening");
+    };
     recognition.onresult = (event) => {
       input.value = event.results[0][0].transcript;
       input.focus();
@@ -264,11 +280,21 @@
       status.textContent = "Review what Bean heard";
     };
     recognition.onerror = () => {
+      micButton.setAttribute("aria-pressed", "false");
+      micButton.setAttribute("aria-label", "Speak your answer");
       status.textContent = "Couldn’t hear that. Try again or type instead.";
       help.textContent = "Speech wasn’t clear · Tap the microphone to retry or type your answer";
     };
-    recognition.onend = () => stage.classList.remove("listening");
+    recognition.onend = () => {
+      micButton.setAttribute("aria-pressed", "false");
+      micButton.setAttribute("aria-label", "Speak your answer");
+      stage.classList.remove("listening");
+    };
     micButton.addEventListener("click", () => {
+      if (micButton.getAttribute("aria-pressed") === "true") {
+        recognition.stop();
+        return;
+      }
       help.textContent = "Listening… tap the microphone again to retry or type instead";
       try { recognition.start(); } catch (_) { status.textContent = "Already listening…"; }
     });
