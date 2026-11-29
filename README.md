@@ -2,7 +2,7 @@
 
 Beans is a small Django coffee-ordering chat application. Signed-in users can create multiple coffee-order chats, return to previous chats, and complete one order in each chat. The Bean mascot guides the conversation with text, optional speech, and a simple animated avatar.
 
-The application owns the ordering flow and validates each order detail. Groq can interpret customer answers and draft Bean's short replies. If Groq is not configured or a response cannot be used, the app continues with its local coffee-order flow. Orders are prototypes: no café receives an order and payment is simulated as pay at pickup.
+The application owns the ordering flow and validates each order detail. Groq can interpret customer answers and draft Bean's short replies. If Groq is not configured or a response cannot be used, the app uses a fallback local coffee-order flow. 
 
 ## Quick setup
 
