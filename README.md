@@ -2,7 +2,7 @@
 
 Beans is a small Django coffee-ordering chat application. Signed-in users can create multiple coffee-order chats, return to previous chats, and complete one order in each chat. The Bean mascot guides the conversation with text, optional speech, and a simple animated avatar.
 
-The application owns the ordering flow and validates each order detail. Groq can interpret customer answers and draft Bean's short replies. If Groq is not configured or a response cannot be used, the app continues with its local coffee-order flow. Orders are prototypes: no café receives an order and payment is simulated as pay at pickup.
+The application owns the ordering flow and validates each order detail. Groq can interpret customer answers and draft Bean's short replies. If Groq is not configured or a response cannot be used, the app uses a fallback local coffee-order flow. 
 
 ## Table of contents
 
@@ -36,7 +36,7 @@ Create a project-root `.env` file and add a Groq API key by creating an account 
 GROQ_API_KEY=your_groq_api_key
 ```
 
-Groq is optional; without `GROQ_API_KEY`, the local coffee-order flow still works. The app also accepts the key from the process environment. `GROQ_MODEL` defaults to `openai/gpt-oss-120b`. The Groq integration uses Python's standard-library HTTP client, so no Groq SDK is needed.
+Groq is optional; without `GROQ_API_KEY`, the local coffee-order flow still works. The Groq integration uses Python's standard-library HTTP client, so no Groq SDK is needed.
 
 Initialize the Django database and start the development server:
 
@@ -45,7 +45,7 @@ python main-module/manage.py migrate
 python main-module/manage.py runserver
 ```
 
-Open <http://127.0.0.1:8000/> and create an account. Optionally create a Django admin account with `python main-module/manage.py createsuperuser`.
+Open <http://127.0.0.1:8000/> and create an account.
 
 The default database is SQLite at `main-module/db.sqlite3`. Django's built-in authentication, sessions, and admin tables are created by `migrate` along with Beans' tables.
 
@@ -53,7 +53,7 @@ The default database is SQLite at `main-module/db.sqlite3`. Django's built-in au
 
 The Groq model setting is in [`main-module/mysite/settings.py`](main-module/mysite/settings.py) as `GROQ_MODEL`. A `GROQ_MODEL` process environment variable overrides the default. The current default, `openai/gpt-oss-120b`, is a conversational model that supports the app's JSON response mode. `qwen/qwen3.8-27b` is another conversational model the app can be configured to use.
 
-The application sends requests to Groq's OpenAI-compatible chat completions endpoint from [`main-module/myapp/views.py`](main-module/myapp/views.py). The system prompt lives at [`chatbot/SYSTEM-INSTRUCTIONS.md`](chatbot/SYSTEM-INSTRUCTIONS.md). The app reads and sends it as the system message together with task-specific instructions. Model replies are treated as suggestions: order steps and field validation remain in the Django application.
+The application sends requests to Groq's OpenAI-compatible chat completions endpoint from [`main-module/myapp/views.py`](main-module/myapp/views.py). The system prompt lives at [`chatbot/SYSTEM-INSTRUCTIONS.md`](chatbot/SYSTEM-INSTRUCTIONS.md). Model replies are treated as suggestions: order steps and field validation remain in the Django application. This means the chatbot cannot be taken advantage of if the user is able to break the chatbot's guidelines.
 
 ## Django models and database fields
 
