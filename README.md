@@ -4,6 +4,21 @@ Beans is a small Django coffee-ordering chat application. Signed-in users can cr
 
 The application owns the ordering flow and validates each order detail. Groq can interpret customer answers and draft Bean's short replies. If Groq is not configured or a response cannot be used, the app continues with its local coffee-order flow. Orders are prototypes: no café receives an order and payment is simulated as pay at pickup.
 
+## Table of contents
+
+- [Quick setup](#quick-setup)
+- [AI configuration](#ai-configuration)
+- [Django models and database fields](#django-models-and-database-fields)
+  - [`Chat`](#chat)
+  - [`Order`](#order)
+  - [`Message`](#message)
+  - [Django's built-in user model](#djangos-built-in-user-model)
+- [Views and routes](#views-and-routes)
+  - [Order and model helpers](#order-and-model-helpers)
+- [Interface files](#interface-files)
+- [UX concepts in the UI](#ux-concepts-in-the-ui)
+- [Glossary](#glossary)
+
 ## Quick setup
 
 From the project root:
@@ -148,3 +163,12 @@ The desktop-first interface applies these UX concepts and also supports narrow s
 | Evidence-based design and avoiding bias | These are design choices informed by UX concepts, not usability-test findings. They should be evaluated with users before being treated as validated. |
 
 The order progress display is calculated from the order’s current step, exposes its value to assistive technology, and reaches “Order complete” when the customer confirms. On narrow screens, the sidebar becomes compact; titles remain available as accessible names and tooltips, and the log-out action remains available as an icon button.
+
+## Glossary
+
+| Term | Meaning |
+| --- | --- |
+| AJAX | A browser technique for sending or receiving data without reloading the whole page. Beans uses it to create a chat and update the conversation smoothly. |
+| Django model | A Python class that describes application data and the database fields Django stores for it. |
+| Groq | The external AI service that can interpret answers and draft short Bean replies. The local ordering flow remains available if Groq cannot respond. Not to be confused with Tesla's Grok AI. |
+| Migration | A Django file describing a database schema change, such as creating the chat, order, or message tables. |
