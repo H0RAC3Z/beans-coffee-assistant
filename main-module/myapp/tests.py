@@ -34,6 +34,7 @@ class ManualDrinkRemovalTests(TestCase):
         self.assertEqual(self.order.current_item_index, 0)
         self.assertEqual(self.order.current_step, 2)
         self.assertIn("Removed the brewed coffee from your order.", response.json()["messages"][-1]["content"])
+        _generate.assert_called_once()
 
     @patch("myapp.views._generate_with_groq")
     def test_text_request_for_missing_drink_does_not_remove_another_item(self, generate):
@@ -50,7 +51,8 @@ class ManualDrinkRemovalTests(TestCase):
         self.assertIn("nothing was removed", response.json()["messages"][-1]["content"])
         generate.assert_not_called()
 
-    def test_generic_text_request_removes_only_drink_when_order_has_one(self):
+    @patch("myapp.views._generate_with_groq", return_value="Removed the mocha from your order.")
+    def test_generic_text_request_removes_only_drink_when_order_has_one(self, _generate):
         OrderItem.objects.create(order=self.order, position=0, drink="mocha")
 
         response = self.client.post(
@@ -64,10 +66,11 @@ class ManualDrinkRemovalTests(TestCase):
         self.order.refresh_from_db()
         self.assertEqual(self.order.current_step, 0)
         self.assertIn("What drink would you like?", response.json()["messages"][-1]["content"])
+        _generate.assert_called_once()
 
     @patch("myapp.views._interpret_with_groq", return_value=None)
     @patch("myapp.views._generate_with_groq")
-    def test_negated_removal_request_does_not_remove_drink(self, _generate, _interpret):
+    def test_negated_removal_request_does_not_remove_drink(self, generate, interpret):
         item = OrderItem.objects.create(order=self.order, position=0, drink="mocha")
 
         response = self.client.post(
@@ -78,7 +81,8 @@ class ManualDrinkRemovalTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertTrue(OrderItem.objects.filter(pk=item.pk).exists())
-        _generate.assert_not_called()
+        generate.assert_not_called()
+        interpret.assert_called_once()
 
         response = self.client.post(
             self.url,
@@ -119,3 +123,4 @@ class ManualDrinkRemovalTests(TestCase):
         self.assertIn("6 large iced latte", summary)
         self.assertIn("4 small hot mocha", summary)
         self.assertNotIn("6 medium iced americano", summary.casefold())
+        _generate.assert_called_once()

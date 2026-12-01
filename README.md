@@ -11,6 +11,7 @@ The application owns the ordering flow and validates each order detail. Groq can
 - [Django models and database fields](#django-models-and-database-fields)
   - [`Chat`](#chat)
   - [`Order`](#order)
+  - [`OrderItem`](#orderitem)
   - [`Message`](#message)
   - [Django's built-in user model](#djangos-built-in-user-model)
 - [Views and routes](#views-and-routes)
@@ -122,7 +123,7 @@ Beans uses `settings.AUTH_USER_MODEL` and Django's `UserCreationForm`; it does n
 
 ## Views and routes
 
-HTTP views are in [`main-module/myapp/views.py`](main-module/myapp/views.py). Routes are registered in [`main-module/mysite/urls.py`](main-module/mysite/urls.py). All Beans views require a signed-in user except `signup` and Django's built-in login view.
+HTTP views are in [`main-module/myapp/views.py`](main-module/myapp/views.py). Order-step definitions, validation, summary formatting, and drink-item state changes are grouped in [`main-module/myapp/order_flow.py`](main-module/myapp/order_flow.py). Routes are registered in [`main-module/mysite/urls.py`](main-module/mysite/urls.py). All Beans views require a signed-in user except `signup` and Django's built-in login view.
 
 | Route | View | Method | Behavior |
 | --- | --- | --- | --- |
@@ -137,7 +138,7 @@ HTTP views are in [`main-module/myapp/views.py`](main-module/myapp/views.py). Ro
 
 ### Important views and helpers
 
-The functions below are implemented in [`main-module/myapp/views.py`](main-module/myapp/views.py). Views are HTTP entry points; helpers implement the order flow they call.
+The functions below are implemented in [`main-module/myapp/views.py`](main-module/myapp/views.py) and [`main-module/myapp/order_flow.py`](main-module/myapp/order_flow.py). Views are HTTP entry points; order-flow helpers implement reusable validation and state changes.
 
 | Feature | Main implementation |
 | --- | --- |
@@ -145,9 +146,9 @@ The functions below are implemented in [`main-module/myapp/views.py`](main-modul
 | Chat history and ownership | `chat_home` lists the signed-in user's chats; `delete_chat` deletes only a chat owned by that user. |
 | Starting a conversation | `new_chat` creates the `Chat`, `Order`, and first empty `OrderItem`, then adds Bean's greeting. |
 | Ordering actions | `chat_action` handles answers, adding or removing drinks, editing details, going back, restarting, and order confirmation. |
-| Removing a drink by text or control | `_requested_drink_removal` recognizes direct text requests; `_remove_order_item` deletes the item and updates the remaining positions and active step. |
-| Questions and order summary | `_prompt_for` selects the next question; `_summary_prompt` builds the complete review shown before confirmation. |
-| Input validation | `_validate_answer` validates drink details, quantities, pickup time, and customer name; `_validate_order_title` validates the saved chat label. |
+| Removing a drink by text or control | `requested_drink_removal` recognizes direct text requests; `remove_order_item` deletes the item and updates the remaining positions and active step. |
+| Questions and order summary | `prompt_for` selects the next question; `summary_prompt` builds the complete review shown before confirmation. |
+| Input validation | `validate_answer` in `order_flow.py` validates drink details, quantities, pickup time, customer names, and the saved chat label. |
 | Groq interpretation and replies | `_groq_json` sends JSON-mode requests; `_interpret_with_groq` classifies an answer for the current step; `_generate_with_groq` drafts greetings and conversational acknowledgements. |
 | Chat and order response data | `_message_payload` and `_order_payload` serialize the messages, current order, progress step, and available quick choices for the browser. |
 

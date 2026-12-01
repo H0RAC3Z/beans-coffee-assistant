@@ -1,4 +1,3 @@
-from datetime import datetime, timedelta
 import html
 import json
 import logging
@@ -14,40 +13,25 @@ from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.template.loader import render_to_string
 from django.urls import reverse
-from django.utils import timezone
 from django.views.decorators.http import require_GET, require_POST
 
 from .models import Chat, Message, Order, OrderItem
+from .order_flow import (
+    ORDER_STEPS,
+    ORDER_TITLE_PROMPT,
+    QUICK_CHOICES,
+    current_item,
+    format_pickup_time,
+    prompt_for,
+    remove_order_item,
+    requested_drink_removal,
+    validate_answer,
+)
 
 
 logger = logging.getLogger(__name__)
 GROQ_CHAT_COMPLETIONS_URL = "https://api.groq.com/openai/v1/chat/completions"
 GROQ_INTENTS = {"answer", "unclear", "out_of_scope", "correction", "yes", "no"}
-
-
-ORDER_STEPS = [
-    ("drink", "What drink would you like? Choose latte, cappuccino, americano, mocha, or brewed coffee.",
-     {"latte", "cappuccino", "americano", "mocha", "brewed coffee"}),
-    ("size", "What size would you like: small, medium, or large?", {"small", "medium", "large"}),
-    ("milk_preference", "What milk would you like: whole, 2%, skim, oat, soy, almond, or none?",
-     {"whole", "2%", "skim", "oat", "soy", "almond", "none"}),
-    ("temperature", "Would you like that hot or iced?", {"hot", "iced"}),
-    ("extras", "Any extras? Choose vanilla, caramel, an espresso shot, whipped cream, or none.",
-     {"vanilla", "caramel", "espresso shot", "whipped cream", "none"}),
-    ("quantity", "How many of this drink would you like? This count applies only to this drink. Enter 1 to 10.", None),
-    ("add_another", "Would you like to add another drink to this order?", {"yes", "no"}),
-    ("pickup_time", "Choose a pickup date and time at least 20 minutes from now.", None),
-    ("customer_name", "What name should we put on the order?", None),
-]
-QUICK_CHOICES = {
-    "drink": ["latte", "cappuccino", "americano", "mocha", "brewed coffee"],
-    "size": ["small", "medium", "large"],
-    "milk_preference": ["whole", "2%", "skim", "oat", "soy", "almond", "none"],
-    "temperature": ["hot", "iced"],
-    "extras": ["vanilla", "caramel", "espresso shot", "whipped cream", "none"],
-    "add_another": ["yes", "no"],
-}
-ORDER_TITLE_PROMPT = "What would you like to name this order so it’s easy to find in your chats?"
 
 
 @require_GET
@@ -61,171 +45,6 @@ def _add_message(chat, role, content):
     content = content.replace(";", ",")
     Message.objects.create(chat=chat, role=role, content=content)
     chat.save(update_fields=["updated_at"])
-
-
-def _current_item(order):
-    return order.items.filter(position=order.current_item_index).first()
-
-
-def _requested_drink_removal(answer):
-    normalized = answer.casefold()
-    removal_action = r"(?:remove(?:d)?|delete|drop|take\s+(?:off|out)|get\s+rid\s+of)"
-    if (
-        re.search(
-            rf"\b(?:don['’]t|do not|never|shouldn['’]t|should not)\s+"
-            rf"(?:(?:want|need)\s+to\s+)?{removal_action}\b",
-            normalized,
-        )
-        or re.search(
-            r"\b(?:don['’]t|do not|shouldn['’]t|should not)\s+want\b.*\bremov(?:e|ed)\b",
-            normalized,
-        )
-        or re.search(r"^\s*(?:should i|would it help if i)\b", normalized)
-    ):
-        return None
-
-    wants_removed = re.search(r"\b(?:don['’]t|do not|no longer)\s+want\b", normalized)
-    if not wants_removed and not re.search(rf"\b{removal_action}\b", normalized):
-        return None
-
-    drink_choices = ORDER_STEPS[0][2]
-    for drink in sorted(drink_choices, key=len, reverse=True):
-        if re.search(rf"\b{re.escape(drink)}\b", normalized):
-            return drink
-    if re.search(r"\b(?:drink|item|one|it|that|this)\b", normalized):
-        return ""
-    return None
-
-
-def _remove_order_item(order, item):
-    remaining_items = list(order.items.exclude(id=item.id))
-    removed_position = item.position
-    was_current_item = removed_position == order.current_item_index
-    was_before_current = removed_position < order.current_item_index
-    item.delete()
-
-    if not remaining_items:
-        OrderItem.objects.create(order=order, position=0)
-        order.current_item_index = 0
-        order.current_step = 0
-        order.pickup_time = ""
-        order.customer_name = ""
-    else:
-        for position, remaining_item in enumerate(remaining_items):
-            if remaining_item.position != position:
-                remaining_item.position = position
-                remaining_item.save(update_fields=["position"])
-        if was_before_current:
-            order.current_item_index -= 1
-        elif was_current_item:
-            order.current_item_index = min(removed_position, len(remaining_items) - 1)
-            if order.current_step < 6:
-                order.current_step = 6
-
-    order.save(update_fields=["current_item_index", "current_step", "pickup_time", "customer_name"])
-
-
-def _prompt_for(order):
-    if order.current_step < len(ORDER_STEPS):
-        field, prompt, _ = ORDER_STEPS[order.current_step]
-        if field == "quantity":
-            item = _current_item(order)
-            drink = item.drink if item and item.drink else "drink"
-            return (
-                f"How many of this drink would you like? This count applies only to the {drink}. "
-                "Enter 1 to 10."
-            )
-        return prompt
-    return _summary_prompt(order)
-
-
-def _format_pickup_time(value):
-    try:
-        pickup_at = datetime.fromisoformat(value)
-    except (TypeError, ValueError):
-        return value
-    offset = pickup_at.strftime("%z")
-    timezone_label = f"UTC{offset[:3]}:{offset[3:]}" if offset else ""
-    return f"{pickup_at.strftime('%b %d, %Y at %I:%M %p')} ({timezone_label})".strip()
-
-
-def _summary_prompt(order):
-    items = []
-    for item in order.items.all():
-        extras = item.extras if item.extras else "none"
-        items.append(
-            f"{item.quantity} {item.size} {item.temperature} {item.drink} with "
-            f"{item.milk_preference} milk, extras: {extras}"
-        )
-    drinks = " and ".join(items)
-    return (
-        f"Please check your order: {drinks}. Pickup at {_format_pickup_time(order.pickup_time)}, "
-        f"under {order.customer_name}. "
-        "Payment is simulated as pay at pickup. Is this correct?"
-    )
-
-
-def _validate_answer(field, raw_answer):
-    if field == "customer_name":
-        name = raw_answer.strip()
-        if not name:
-            return None, "Please enter a name using letters only, with one space between words."
-        if len(name) > 80:
-            return None, "Please use a name under 80 characters."
-        if "  " in name or any(not character.isalpha() and character != " " for character in name):
-            return None, "Please use letters only, with one space between words."
-        return name, None
-
-    value = " ".join(raw_answer.strip().split())
-    if not value:
-        return None, "I didn’t catch that. Please enter an answer, or use Back to change an earlier detail."
-
-    choices = next((choices for step_field, _, choices in ORDER_STEPS if step_field == field), None)
-    if choices is not None:
-        if field == "extras":
-            requested = [part.strip().casefold().strip(" .!?") for part in value.replace(" and ", ",").split(",")]
-            requested = [part.removeprefix("a ").removeprefix("an ").removeprefix("the ") for part in requested]
-            requested = [part.replace("expresso shot", "espresso shot") for part in requested]
-            if requested == ["none"]:
-                return "none", None
-            if requested and all(part in choices - {"none"} for part in requested):
-                canonical = {choice.casefold(): choice for choice in choices}
-                return ", ".join(canonical[part] for part in dict.fromkeys(requested)), None
-        normalized = value.casefold().removesuffix(".")
-        if normalized not in choices:
-            return None, f"That option isn’t on our short menu. {next(prompt for step_field, prompt, _ in ORDER_STEPS if step_field == field)}"
-        canonical = {choice.casefold(): choice for choice in choices}[normalized]
-        return canonical, None
-
-    if field == "quantity":
-        if not value.isdecimal() or not 1 <= int(value) <= 10:
-            return None, "Please enter a number from 1 to 10."
-        return int(value), None
-
-    if field == "pickup_time":
-        try:
-            pickup_at = datetime.fromisoformat(value)
-        except ValueError:
-            return None, "Please choose a pickup date and time using the date and time picker."
-        if timezone.is_naive(pickup_at):
-            return None, "Please choose a pickup date and time using the date and time picker."
-        if pickup_at.second or pickup_at.microsecond:
-            return None, "Please choose a pickup time to the nearest minute."
-        if pickup_at < timezone.now() + timedelta(minutes=20):
-            return None, "Please choose a pickup time at least 20 minutes from now."
-        return pickup_at.isoformat(timespec="minutes"), None
-    return value, None
-
-
-def _validate_order_title(raw_title):
-    title = raw_title.strip()
-    if not title:
-        return None, "Please enter a name using letters only, with one space between words."
-    if len(title) > 80:
-        return None, "Please use a name under 80 characters."
-    if "  " in title or any(not character.isalpha() and character != " " for character in title):
-        return None, "Please use letters only, with one space between words."
-    return title, None
 
 
 def _groq_json(instructions, user_message, max_tokens=256):
@@ -571,7 +390,7 @@ def chat_action(request, chat_id):
         order.current_step = 0
         order.save(update_fields=["current_item_index", "current_step"])
         _add_message(chat, Message.Role.USER, "Add another drink.")
-        prompt = _prompt_for(order)
+        prompt = prompt_for(order)
         reply = _generate_with_groq(
             "respond to the customer adding another drink to their order",
             "The customer selected Add another drink on the order summary.",
@@ -595,9 +414,9 @@ def chat_action(request, chat_id):
             return JsonResponse({"error": "That drink is no longer in this order."}, status=404)
 
         removed_drink = item.drink or "drink"
-        _remove_order_item(order, item)
+        remove_order_item(order, item)
         _add_message(chat, Message.Role.USER, f"Remove the {removed_drink} from my order.")
-        prompt = _prompt_for(order)
+        prompt = prompt_for(order)
         reply = _generate_with_groq(
             "acknowledge the customer removing a drink from their order",
             f"The customer removed the {removed_drink}. The app's next question or order summary is: {prompt}",
@@ -632,14 +451,14 @@ def chat_action(request, chat_id):
             order.edit_return_step = None
             order.edit_return_item_index = None
         elif order.current_step == 0 and order.current_item_index > 0:
-            _current_item(order).delete()
+            current_item(order).delete()
             order.current_item_index -= 1
             order.current_step = 6
         else:
             order.current_step = max(0, min(order.current_step, len(ORDER_STEPS)) - 1)
         order.confirmed = False
         order.save()
-        prompt = _prompt_for(order)
+        prompt = prompt_for(order)
         reply = _generate_with_groq(
             "respond to the customer choosing Back",
             f"The customer is returning to this order question: {prompt}",
@@ -666,7 +485,7 @@ def chat_action(request, chat_id):
             order.current_item_index = item.position
         order.current_step = step_index
         order.save(update_fields=["current_step", "current_item_index", "edit_return_step", "edit_return_item_index"])
-        prompt = _prompt_for(order)
+        prompt = prompt_for(order)
         reply = _generate_with_groq(
             "respond to the customer selecting an order detail to edit",
             f"The customer selected {field}. Ask for the replacement using this exact next question: {prompt}",
@@ -678,7 +497,7 @@ def chat_action(request, chat_id):
 
     answer = str(payload.get("answer", ""))[:1000]
     if order.confirmed and not chat.title_customized:
-        title, error = _validate_order_title(answer)
+        title, error = validate_answer("customer_name", answer)
         if error:
             _add_message(chat, Message.Role.BEAN, error)
             return JsonResponse({"messages": _message_payload(chat), "order": _order_payload(order)})
@@ -689,12 +508,12 @@ def chat_action(request, chat_id):
         _add_message(chat, Message.Role.BEAN, f'I named this order “{title}”. You can find it in your chats.')
         return JsonResponse({"messages": _message_payload(chat), "order": _order_payload(order)})
 
-    requested_drink = _requested_drink_removal(answer)
+    requested_drink = requested_drink_removal(answer)
     if requested_drink is not None:
         if order.confirmed:
             response = "This order is already confirmed. Start a new chat to order again."
         elif order.edit_return_step is not None:
-            response = f"Finish the current edit before removing a drink. {_prompt_for(order)}"
+            response = f"Finish the current edit before removing a drink. {prompt_for(order)}"
         else:
             drinks = list(order.items.exclude(drink=""))
             matching_drinks = (
@@ -705,7 +524,7 @@ def chat_action(request, chat_id):
             if len(matching_drinks) == 1:
                 item = matching_drinks[0]
                 removed_drink = item.drink or "drink"
-                _remove_order_item(order, item)
+                remove_order_item(order, item)
                 response = None
             elif len(matching_drinks) > 1:
                 response = "Please use the Remove drink button beside the specific drink you want removed."
@@ -716,7 +535,7 @@ def chat_action(request, chat_id):
 
         _add_message(chat, Message.Role.USER, answer.strip())
         if response is None:
-            prompt = _prompt_for(order)
+            prompt = prompt_for(order)
             reply = _generate_with_groq(
                 "acknowledge the customer removing a drink from their order",
                 f"The customer removed the {removed_drink}. The app's next question or order summary is: {prompt}",
@@ -725,13 +544,13 @@ def chat_action(request, chat_id):
             )
             response = f"{reply} {prompt}"
         else:
-            response = f"{response} {_prompt_for(order)}"
+            response = f"{response} {prompt_for(order)}"
         _add_message(chat, Message.Role.BEAN, response)
         return JsonResponse({"messages": _message_payload(chat), "order": _order_payload(order)})
 
     if order.current_step < len(ORDER_STEPS):
         field = ORDER_STEPS[order.current_step][0]
-        prompt = _prompt_for(order)
+        prompt = prompt_for(order)
         # The browser submits an ISO date-time with its timezone offset. Do not let
         # a language model reinterpret that canonical value before validation.
         parsed = None if field == "pickup_time" else _interpret_with_groq(field, prompt, answer, chat)
@@ -755,11 +574,11 @@ def chat_action(request, chat_id):
                 order.current_item_index = order.items.count()
                 OrderItem.objects.create(order=order, position=order.current_item_index)
                 order.current_step = 0
-                next_prompt = _prompt_for(order)
+                next_prompt = prompt_for(order)
                 fallback = "Sure, let’s add another drink."
             else:
                 order.current_step += 1
-                next_prompt = _prompt_for(order)
+                next_prompt = prompt_for(order)
                 fallback = "Okay."
             order.save(update_fields=["current_item_index", "current_step"])
             _add_message(chat, Message.Role.BEAN, _reply_with_prompt(parsed, fallback, next_prompt))
@@ -776,13 +595,13 @@ def chat_action(request, chat_id):
             _add_message(chat, Message.Role.BEAN, response)
             return JsonResponse({"messages": _message_payload(chat), "order": _order_payload(order)})
         validation_answer = answer if field == "customer_name" else (parsed["value"] if parsed else answer)
-        value, error = _validate_answer(field, validation_answer)
+        value, error = validate_answer(field, validation_answer)
         if error:
             _add_message(chat, Message.Role.BEAN, error)
             return JsonResponse({"messages": _message_payload(chat), "order": _order_payload(order), "error": error})
         item_fields = {"drink", "size", "milk_preference", "temperature", "extras", "quantity"}
         if field in item_fields:
-            item = _current_item(order)
+            item = current_item(order)
             if item is None:
                 item = OrderItem.objects.create(order=order, position=order.current_item_index)
             setattr(item, field, value)
@@ -800,13 +619,13 @@ def chat_action(request, chat_id):
             order.edit_return_item_index = None
         order.save()
         chat.save()
-        display_answer = _format_pickup_time(value) if field == "pickup_time" else answer.strip()
+        display_answer = format_pickup_time(value) if field == "pickup_time" else answer.strip()
         _add_message(chat, Message.Role.USER, display_answer)
-        response = _reply_with_prompt(parsed, "", _prompt_for(order))
+        response = _reply_with_prompt(parsed, "", prompt_for(order))
         _add_message(chat, Message.Role.BEAN, response)
         return JsonResponse({"messages": _message_payload(chat), "order": _order_payload(order)})
 
-    parsed = _interpret_with_groq("confirmation", _prompt_for(order), answer, chat)
+    parsed = _interpret_with_groq("confirmation", prompt_for(order), answer, chat)
     intent = parsed["intent"] if parsed else None
     direct_answer = answer.strip().casefold()
     if intent == "yes" or direct_answer in {"yes", "y", "correct", "confirm"}:

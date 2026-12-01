@@ -37,8 +37,6 @@ GROQ_MODEL = os.environ.get("GROQ_MODEL") or _read_dotenv_value("GROQ_MODEL") or
 
 
 # Development settings for this local prototype.
-
-# Development settings for this local prototype.
 SECRET_KEY = "django-insecure-local-development-only"
 DEBUG = True
 ALLOWED_HOSTS = ["127.0.0.1", "localhost"]
@@ -137,13 +135,3 @@ DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 LOGIN_URL = 'login'
 LOGIN_REDIRECT_URL = 'chat_home'
 LOGOUT_REDIRECT_URL = 'login'
-
-
-# Email
-# https://docs.djangoproject.com/en/6.1/topics/email/#topic-email-configuration
-
-MAILERS = {
-    'default': {
-        'BACKEND': 'django.core.mail.backends.console.EmailBackend',
-    },
-}
