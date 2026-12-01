@@ -1,6 +1,6 @@
 # Beans
 
-Beans is a small Django coffee-ordering chat application. Signed-in users can create multiple coffee-order chats, return to previous chats, and complete one order in each chat. The Bean mascot guides the conversation with text, optional speech, and a simple animated avatar.
+Beans is a small Django coffee-ordering chat application. Signed-in users can create multiple coffee-order chats, return to previous chats, and complete one order with one or more drink items in each chat. The Bean mascot guides the conversation with text, optional speech, and a simple animated avatar.
 
 The application owns the ordering flow and validates each order detail. Groq can interpret customer answers and draft Bean's short replies. If Groq is not configured or a response cannot be used, the app uses a fallback local coffee-order flow. 
 
@@ -14,7 +14,7 @@ The application owns the ordering flow and validates each order detail. Groq can
   - [`Message`](#message)
   - [Django's built-in user model](#djangos-built-in-user-model)
 - [Views and routes](#views-and-routes)
-  - [Order and model helpers](#order-and-model-helpers)
+  - [Important views and helpers](#important-views-and-helpers)
 - [Interface files](#interface-files)
 - [UX concepts in the UI](#ux-concepts-in-the-ui)
 - [Glossary](#glossary)
@@ -68,28 +68,41 @@ One conversation owned by one Django user. Its `user` foreign key is used to sco
 | `id` | UUID primary key, generated automatically |
 | `user` | Foreign key to `AUTH_USER_MODEL`; required; `CASCADE`; reverse name `chats` |
 | `title` | String, max 120 characters; default `New coffee order` |
+| `title_customized` | Boolean; starts false and becomes true after the customer names the completed order |
 | `created_at` | Date/time set on creation |
 | `updated_at` | Date/time refreshed on save; used for newest-first chat ordering |
 
 ### `Order`
 
-One order per chat, connected through a one-to-one field. Deleting a chat deletes its order.
+One shared order per chat, connected through a one-to-one field. It stores the pickup and customer details, conversation step, and confirmation state. Deleting a chat deletes its order and drink items.
 
 | Field | Database attribute |
 | --- | --- |
 | `id` | Django-generated integer primary key |
 | `chat` | One-to-one foreign key to `Chat`; required; `CASCADE`; reverse name `order` |
+| `pickup_time` | String, max 80 characters; stores an ISO 8601 date-time with timezone offset; blank allowed |
+| `customer_name` | String, max 80 characters; blank allowed |
+| `current_step` | Positive small integer; tracks the current drink or shared-detail question |
+| `current_item_index` | Positive small integer; identifies the drink item currently being collected or edited |
+| `edit_return_step` | Nullable positive small integer for returning to the prior flow position after an edit |
+| `edit_return_item_index` | Nullable positive small integer for restoring the active drink after an edit |
+| `confirmed` | Boolean; default `False` |
+
+### `OrderItem`
+
+One drink configuration within an order. An order can contain multiple items, each with its own quantity and preparation choices.
+
+| Field | Database attribute |
+| --- | --- |
+| `id` | Django-generated integer primary key |
+| `order` | Foreign key to `Order`; required; `CASCADE`; reverse name `items` |
+| `position` | Positive small integer for the item’s order in the conversation; unique within an order |
 | `drink` | String, max 80 characters; blank allowed |
 | `size` | String, max 20 characters; blank allowed |
 | `milk_preference` | String, max 40 characters; blank allowed |
 | `temperature` | String, max 20 characters; blank allowed |
 | `extras` | String, max 160 characters; blank allowed |
-| `quantity` | Positive small integer; nullable and blank allowed |
-| `pickup_time` | String, max 80 characters; stores an ISO 8601 date-time with timezone offset; blank allowed |
-| `customer_name` | String, max 80 characters; blank allowed |
-| `current_step` | Positive small integer; default `0` |
-| `edit_return_step` | Nullable positive small integer for returning to the summary after an edit |
-| `confirmed` | Boolean; default `False` |
+| `quantity` | Positive small integer; nullable and blank allowed; applies only to this item |
 
 ### `Message`
 
@@ -115,30 +128,36 @@ HTTP views are in [`main-module/myapp/views.py`](main-module/myapp/views.py). Ro
 | --- | --- | --- | --- |
 | `/accounts/login/` | Django `LoginView` | GET, POST | Displays the login form, authenticates a user, and returns them to the requested page. |
 | `/accounts/signup/` | `signup` | GET, POST | Displays Django's `UserCreationForm`; creates and signs in a valid new account. Signed-in users go to the chat page. |
+| `/api/status` | `api_status` | GET | Returns a minimal `{"status":"ok"}` response for local status checks. |
 | `/` | `chat_home` | GET | Lists only the signed-in user's chats. Selects the requested `?chat=<uuid>` or the newest chat; shows the welcome screen when none exist. |
-| `/chats/new/` | `new_chat` | POST | Creates a user-owned `Chat`, its `Order`, and Bean's opening message. AJAX requests receive rendered conversation/sidebar fragments; regular form posts redirect to the new chat. |
-| `/chats/<uuid>/action/` | `chat_action` | POST | Accepts JSON actions for answering, editing, going back, or restarting. Verifies chat ownership, updates the order and messages, and returns the refreshed conversation as JSON. |
+| `/chats/new/` | `new_chat` | POST | Creates a user-owned `Chat`, its `Order`, its first empty `OrderItem`, and Bean's opening message. AJAX requests receive rendered conversation/sidebar fragments; regular form posts redirect to the new chat. |
+| `/chats/<uuid>/action/` | `chat_action` | POST | Accepts JSON actions for answering, adding or removing a drink, editing, going back, or restarting. After order confirmation, asks for a chat label and saves it to the owned chat. Verifies chat ownership and returns the refreshed order and messages as JSON. |
 | `/chats/<uuid>/delete/` | `delete_chat` | POST | Deletes a chat only when it belongs to the signed-in user; related order and messages cascade-delete. |
 | `/accounts/logout/` | `logout_view` | POST | Ends the Django session and redirects to login. |
 
-### Order and model helpers
+### Important views and helpers
 
-These functions support the views and are not separate HTTP endpoints:
+The functions below are implemented in [`main-module/myapp/views.py`](main-module/myapp/views.py). Views are HTTP entry points; helpers implement the order flow they call.
 
-- `_validate_answer` checks the current field against the supported menu, quantity, pickup-time, and name-format rules.
-- `_groq_json` loads the system prompt, sends a JSON-mode Groq request, and logs safe error details before returning `None` on failure.
-- `_interpret_with_groq` classifies a customer answer for the current step and asks Groq for a short reply.
-- `_generate_with_groq` drafts a short greeting or conversational lead-in.
-- `_reply_lead` and `_reply_with_prompt` constrain the generated copy and append app-controlled questions.
-- `_conversation_context`, `_message_payload`, and `_order_payload` prepare recent conversation, message, and order data for Groq or the browser.
+| Feature | Main implementation |
+| --- | --- |
+| Account creation and sign-out | `signup` creates and signs in a valid account; `logout_view` ends the session. |
+| Chat history and ownership | `chat_home` lists the signed-in user's chats; `delete_chat` deletes only a chat owned by that user. |
+| Starting a conversation | `new_chat` creates the `Chat`, `Order`, and first empty `OrderItem`, then adds Bean's greeting. |
+| Ordering actions | `chat_action` handles answers, adding or removing drinks, editing details, going back, restarting, and order confirmation. |
+| Removing a drink by text or control | `_requested_drink_removal` recognizes direct text requests; `_remove_order_item` deletes the item and updates the remaining positions and active step. |
+| Questions and order summary | `_prompt_for` selects the next question; `_summary_prompt` builds the complete review shown before confirmation. |
+| Input validation | `_validate_answer` validates drink details, quantities, pickup time, and customer name; `_validate_order_title` validates the saved chat label. |
+| Groq interpretation and replies | `_groq_json` sends JSON-mode requests; `_interpret_with_groq` classifies an answer for the current step; `_generate_with_groq` drafts greetings and conversational acknowledgements. |
+| Chat and order response data | `_message_payload` and `_order_payload` serialize the messages, current order, progress step, and available quick choices for the browser. |
 
 ## Interface files
 
-- [`main-module/myapp/templates/myapp/chat.html`](main-module/myapp/templates/myapp/chat.html) is the authenticated chat shell, sidebar, welcome state, voice toggle, and confirmation dialog.
-- [`main-module/myapp/templates/myapp/conversation.html`](main-module/myapp/templates/myapp/conversation.html) renders a chat conversation and composer; it is also returned to the browser when a new chat is created with AJAX.
+- [`main-module/myapp/templates/myapp/chat.html`](main-module/myapp/templates/myapp/chat.html) is the authenticated chat shell, sidebar, welcome state, voice and quick-choice toggles, and confirmation dialog.
+- [`main-module/myapp/templates/myapp/conversation.html`](main-module/myapp/templates/myapp/conversation.html) renders a chat conversation, the optional quick-choice button array, and the composer; it is also returned to the browser when a new chat is created with AJAX.
 - [`main-module/myapp/templates/myapp/chat_entry.html`](main-module/myapp/templates/myapp/chat_entry.html) renders one sidebar history item.
-- [`main-module/myapp/static/myapp/chat.js`](main-module/myapp/static/myapp/chat.js) handles order actions, message rendering, auto-scroll, speech, and microphone input.
-- [`main-module/myapp/static/myapp/ui.js`](main-module/myapp/static/myapp/ui.js) handles the voice preference, AJAX chat creation, and delete confirmations.
+- [`main-module/myapp/static/myapp/chat.js`](main-module/myapp/static/myapp/chat.js) handles order actions, quick-answer buttons, message rendering, auto-scroll, speech, and microphone input.
+- [`main-module/myapp/static/myapp/ui.js`](main-module/myapp/static/myapp/ui.js) handles voice and quick-choice preferences, AJAX chat creation, and delete confirmations.
 - [`main-module/myapp/static/myapp/app.css`](main-module/myapp/static/myapp/app.css) contains the application layout and visual styles.
 - [`main-module/myapp/static/myapp/bean-cute.svg`](main-module/myapp/static/myapp/bean-cute.svg) is the Bean avatar artwork.
 
@@ -149,20 +168,20 @@ The desktop-first interface applies these UX concepts and also supports narrow s
 | Concept | How we use it |
 | --- | --- |
 | User-centred, iterative design | The signed-in experience centers on completing a coffee order. Chat history stays in a stable sidebar, while the active conversation and composer occupy the main area. |
-| Affordances and visible constraints | The microphone looks like a microphone, text has a separate send button, and pickup uses a date/time control with a minimum time. Controls suggest their action and make input limits visible. |
+| Affordances and visible constraints | The microphone looks like a microphone, text has a separate send button, quick choices appear for supported menu options, and Add another drink and Remove drink controls appear on the order summary. Pickup uses a date/time control with a minimum time. Controls suggest their action and make input limits visible. |
 | Mapping and causality | The send arrow submits the adjacent answer field. Back and Restart are separate, clearly named controls. Restart and delete use an in-app confirmation because they discard order or chat state. |
-| Working memory and recognition | The order summary keeps collected details visible. The progress indicator shows the current question and eight-step sequence so users can recognize what they have completed. |
+| Working memory and recognition | The order summary keeps each drink and its details visible. The progress indicator shows the current question in the dynamically sized flow so users can recognize what they have completed. |
 | Fitts’ law and target size | Microphone and send targets are 44 pixels square. Controls remain available on small screens, and icon-only sidebar actions retain accessible labels and hover titles. |
 | Visual perception and color | Listening and progress use text and shape as well as color. Focused controls have a visible outline, and muted text is dark enough to read. |
-| Multiple input and output channels | Typing stays available beside the microphone. Recognized speech appears in an editable field before sending, and spoken replies remain visible as chat messages. |
+| Multiple input and output channels | Typing stays available beside the microphone. Recognized answers appear in an editable field before sending. Spoken pickup dates such as “tomorrow at 10:30 AM” are converted to a date and time for review, and spoken replies remain visible as chat messages. |
 | Consistency and familiar conventions | Voice, send, Back, Restart, and Edit have distinct labels and consistent button treatments. Links, buttons, and inputs share keyboard focus styling. |
 | Interaction flow and minimal detail | The conversation presents one active question at a time, with a compact progress cue and order summary for context. Unrelated panels stay out of the ordering screen. |
 | Visibility, user control, and error prevention | Bean’s listening and speaking status is announced as a live status. Users can stop listening, go back, restart, or edit; pickup has a date/time constraint; and order details stay visible. |
 | Error recovery and contextual help | The progress bar stays compact. Voice feedback shows what Bean heard and leaves it editable; when speech input is unavailable, the UI explains this and keeps text entry usable. |
-| Gestalt principles | Related order fields are grouped; progress follows the question sequence; consistent styles signal related controls; contrast separates messages from the page; and Bean moves beside Bean’s latest message. |
+| Gestalt principles | Related order fields are grouped, progress follows the question sequence, consistent styles signal related controls, contrast separates messages from the page, and Bean moves beside Bean’s latest message. |
 | Evidence-based design and avoiding bias | These are design choices informed by UX concepts, not usability-test findings. They should be evaluated with users before being treated as validated. |
 
-The order progress display is calculated from the order’s current step, exposes its value to assistive technology, and reaches “Order complete” when the customer confirms. On narrow screens, the sidebar becomes compact; titles remain available as accessible names and tooltips, and the log-out action remains available as an icon button.
+The order progress display is calculated from the current drink item and order step, exposes its value to assistive technology, and reaches “Order complete” when the customer confirms. On narrow screens, the sidebar becomes compact; titles remain available as accessible names and tooltips, and the log-out action remains available as an icon button.
 
 ## Glossary
 

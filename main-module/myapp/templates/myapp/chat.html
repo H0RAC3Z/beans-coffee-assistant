@@ -9,8 +9,13 @@
 <body class="chat-page">
   <div class="app-shell">
     <aside class="sidebar" aria-label="Chat history">
-      <a class="brand" href="{% url 'chat_home' %}"><img src="{% static 'myapp/bean-cute.svg' %}" alt=""><span>beans</span></a>
-      <form class="new-chat-form" method="post" action="{% url 'new_chat' %}">{% csrf_token %}<button class="new-chat" type="submit" aria-label="Start a new coffee order" title="New coffee order"><span aria-hidden="true">＋</span> New coffee order</button></form>
+      <div class="sidebar-header">
+        <a class="brand" href="{% url 'chat_home' %}"><img src="{% static 'myapp/bean-cute.svg' %}" alt=""><span>beans</span></a>
+        <button id="sidebar-toggle" class="sidebar-toggle" type="button" aria-label="Collapse chat sidebar" aria-expanded="true" title="Collapse sidebar">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4" width="17" height="16" rx="2"/><path d="M9 4v16m6-5-3-3 3-3"/></svg>
+        </button>
+      </div>
+      <form class="new-chat-form" method="post" action="{% url 'new_chat' %}">{% csrf_token %}<button class="new-chat" type="submit" aria-label="Start a new coffee order" title="New coffee order"><span aria-hidden="true"><svg viewBox="0 0 20 20"><path d="M10 3.5v13M3.5 10h13"/></svg></span> New coffee order</button></form>
       <p class="sidebar-label">YOUR CHATS</p>
       <nav class="chat-list">
         {% for chat in chats %}
@@ -30,7 +35,8 @@
         <span class="topbar-title">Coffee order assistant</span>
         <div class="topbar-actions">
           <span class="privacy-note">Groq helps interpret answers and draft Bean’s replies · Orders are saved to your account</span>
-          <button id="voice-toggle" class="voice-toggle" type="button" aria-pressed="true" aria-label="Turn Bean's spoken voice off"><span aria-hidden="true">◖))</span><span id="voice-toggle-label">Bean voice: On</span></button>
+          <button id="voice-toggle" class="voice-toggle" type="button" aria-pressed="true" aria-label="Turn Bean's spoken voice off" title="Toggle Bean voice"><span aria-hidden="true">◖))</span><span id="voice-toggle-label">Bean voice: On</span></button>
+          <button id="quick-choice-toggle" class="voice-toggle" type="button" aria-pressed="true" aria-label="Turn quick choices off" title="Toggle quick choices"><span aria-hidden="true">☷</span><span id="quick-choice-toggle-label">Quick choices: On</span></button>
         </div>
       </header>
       {% if current_chat %}
@@ -51,7 +57,7 @@
           <p class="welcome-copy">I’ll help you put together a coffee order, one question at a time.</p>
           <p class="first-question">What drink would you like?</p>
           <form class="new-chat-form" method="post" action="{% url 'new_chat' %}">{% csrf_token %}<button class="primary-button start-button" type="submit">Start a coffee order <span aria-hidden="true">→</span></button></form>
-          <p class="welcome-note">Bean’s voice is on by default. Turn it off any time from the top bar. You can type or use your microphone.</p>
+          <p class="welcome-note">Bean’s voice and quick choices are on by default. Change either setting from the top bar. You can still type or use your microphone.</p>
         </section>
       {% endif %}
     </main>

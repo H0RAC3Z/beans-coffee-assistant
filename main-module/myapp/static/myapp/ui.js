@@ -2,8 +2,34 @@
   const dialog = document.getElementById("confirm-dialog");
   const voiceToggle = document.getElementById("voice-toggle");
   const voiceToggleLabel = document.getElementById("voice-toggle-label");
+  const quickChoiceToggle = document.getElementById("quick-choice-toggle");
+  const quickChoiceToggleLabel = document.getElementById("quick-choice-toggle-label");
+  const sidebarToggle = document.getElementById("sidebar-toggle");
+  const appShell = document.querySelector(".app-shell");
   const speechAvailable = "speechSynthesis" in window && "SpeechSynthesisUtterance" in window;
   let finishConfirmation = null;
+
+  function updateSidebarControl() {
+    if (!sidebarToggle || !appShell) return;
+    const expanded = !appShell.classList.contains("sidebar-collapsed");
+    sidebarToggle.setAttribute("aria-expanded", String(expanded));
+    sidebarToggle.setAttribute("aria-label", `${expanded ? "Collapse" : "Expand"} chat sidebar`);
+    sidebarToggle.title = `${expanded ? "Collapse" : "Expand"} sidebar`;
+  }
+
+  if (sidebarToggle && appShell) {
+    const savedState = window.localStorage.getItem("beans-sidebar-collapsed");
+    const startCollapsed = savedState === null
+      ? window.matchMedia("(max-width: 700px)").matches
+      : savedState === "true";
+    appShell.classList.toggle("sidebar-collapsed", startCollapsed);
+    updateSidebarControl();
+    sidebarToggle.addEventListener("click", () => {
+      const collapsed = appShell.classList.toggle("sidebar-collapsed");
+      window.localStorage.setItem("beans-sidebar-collapsed", String(collapsed));
+      updateSidebarControl();
+    });
+  }
 
   function cookie(name) {
     return document.cookie.split(";").map((part) => part.trim()).find((part) => part.startsWith(`${name}=`))?.slice(name.length + 1) || "";
@@ -37,6 +63,25 @@
         const status = document.getElementById("bean-status");
         if (status) status.textContent = "Ready when you are";
       }
+    });
+  }
+
+  function updateQuickChoiceControl() {
+    const enabled = window.localStorage.getItem("beans-quick-choices-enabled") !== "false";
+    document.documentElement.classList.toggle("quick-choices-disabled", !enabled);
+    if (!quickChoiceToggle || !quickChoiceToggleLabel) return;
+    quickChoiceToggle.setAttribute("aria-pressed", String(enabled));
+    quickChoiceToggle.setAttribute("aria-label", `Turn quick choices ${enabled ? "off" : "on"}`);
+    quickChoiceToggleLabel.textContent = `Quick choices: ${enabled ? "On" : "Off"}`;
+  }
+
+  if (quickChoiceToggle) {
+    updateQuickChoiceControl();
+    quickChoiceToggle.addEventListener("click", () => {
+      const enabled = window.localStorage.getItem("beans-quick-choices-enabled") === "false";
+      window.localStorage.setItem("beans-quick-choices-enabled", String(enabled));
+      updateQuickChoiceControl();
+      window.refreshBeansQuickChoices?.();
     });
   }
 

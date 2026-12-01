@@ -25,6 +25,7 @@ urlpatterns = [
     path('accounts/login/', auth_views.LoginView.as_view(template_name='myapp/login.html'), name='login'),
     path('accounts/logout/', views.logout_view, name='logout'),
     path('accounts/signup/', views.signup, name='signup'),
+    path('api/status', views.api_status, name='api_status'),
     path('', views.chat_home, name='chat_home'),
     path('chats/new/', views.new_chat, name='new_chat'),
     path('chats/<uuid:chat_id>/delete/', views.delete_chat, name='delete_chat'),
