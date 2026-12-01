@@ -9,10 +9,10 @@ The application owns the ordering flow and validates each order detail. Groq can
 - [Quick setup](#quick-setup)
 - [AI configuration](#ai-configuration)
 - [Django models and database fields](#django-models-and-database-fields)
-  - [`Chat`](#chat)
-  - [`Order`](#order)
-  - [`OrderItem`](#orderitem)
-  - [`Message`](#message)
+  - [Chat](#chat)
+  - [Order](#order)
+  - [OrderItem](#orderitem)
+  - [Message](#message)
   - [Django's built-in user model](#djangos-built-in-user-model)
 - [Views and routes](#views-and-routes)
   - [Important views and helpers](#important-views-and-helpers)
@@ -60,7 +60,7 @@ The application sends requests to Groq's OpenAI-compatible chat completions endp
 
 Application models are defined in [`main-module/myapp/models.py`](main-module/myapp/models.py). Migrations are stored in [`main-module/myapp/migrations/`](main-module/myapp/migrations/). Unless noted otherwise, Django supplies an automatic integer primary key for a model that does not declare one.
 
-### `Chat`
+### Chat
 
 One conversation owned by one Django user. Its `user` foreign key is used to scope chat history and every chat action to the signed-in owner. Deleting the user cascades to their chats.
 
@@ -73,7 +73,7 @@ One conversation owned by one Django user. Its `user` foreign key is used to sco
 | `created_at` | Date/time set on creation |
 | `updated_at` | Date/time refreshed on save; used for newest-first chat ordering |
 
-### `Order`
+### Order
 
 One shared order per chat, connected through a one-to-one field. It stores the pickup and customer details, conversation step, and confirmation state. Deleting a chat deletes its order and drink items.
 
@@ -89,7 +89,7 @@ One shared order per chat, connected through a one-to-one field. It stores the p
 | `edit_return_item_index` | Nullable positive small integer for restoring the active drink after an edit |
 | `confirmed` | Boolean; default `False` |
 
-### `OrderItem`
+### OrderItem
 
 One drink configuration within an order. An order can contain multiple items, each with its own quantity and preparation choices.
 
@@ -105,7 +105,7 @@ One drink configuration within an order. An order can contain multiple items, ea
 | `extras` | String, max 160 characters; blank allowed |
 | `quantity` | Positive small integer; nullable and blank allowed; applies only to this item |
 
-### `Message`
+### Message
 
 One visible user or Bean message in a chat. Deleting a chat deletes its messages.
 
